@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Quotation Log Dashboard</title>
+  <style>
+    :root {
+      --ink:#172033; --muted:#64748b; --line:#d8e0ea; --surface:#ffffff;
+      --accent:#0f766e; --accent2:#2563eb; --danger:#b91c1c; --good:#166534; --shadow:0 12px 30px rgba(15,23,42,.08);
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--ink); background:#eef3f8; font-family:Inter, Segoe UI, Arial, Helvetica, sans-serif; letter-spacing:0; }
+    header { background:linear-gradient(135deg,#0b3b4a 0%,#0f766e 54%,#155e75 100%); color:white; padding:24px 28px 18px; position:sticky; top:0; z-index:5; box-shadow:0 10px 24px rgba(15,23,42,.22); }
+    .header-row { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+    h1 { font-size:28px; margin:0 0 6px; font-weight:780; }
+    .subtitle { margin:0; color:#d7f2ed; font-size:13px; }
+    .actions { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    .upload-label { display:inline-flex; flex-direction:row; align-items:center; gap:8px; color:white; text-transform:none; font-size:14px; cursor:pointer; }
+    .upload-label input { position:absolute; inline-size:1px; block-size:1px; opacity:0; pointer-events:none; }
+    button, select, input { font:inherit; }
+    .btn { border:1px solid rgba(255,255,255,.42); background:rgba(255,255,255,.12); color:white; padding:9px 12px; border-radius:6px; cursor:pointer; font-weight:650; }
+    .btn:hover { background:rgba(255,255,255,.2); }
+    main { padding:18px 24px 34px; max-width:1760px; margin:0 auto; }
+    .filters { display:grid; grid-template-columns:repeat(8,minmax(135px,1fr)); gap:10px; align-items:end; background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:14px; box-shadow:var(--shadow); margin-bottom:14px; }
+    label { display:flex; flex-direction:column; gap:5px; font-size:11px; font-weight:760; color:#475569; text-transform:uppercase; }
+    select, input { width:100%; border:1px solid #cbd5e1; background:white; color:var(--ink); border-radius:6px; padding:8px 9px; min-height:36px; outline:none; }
+    select:focus, input:focus { border-color:var(--accent2); box-shadow:0 0 0 3px rgba(37,99,235,.13); }
+    .kpis { display:grid; grid-template-columns:repeat(8,minmax(140px,1fr)); gap:10px; margin-bottom:14px; }
+    .kpi { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:13px 14px; box-shadow:var(--shadow); min-height:93px; }
+    .kpi .label { font-size:11px; color:var(--muted); text-transform:uppercase; font-weight:760; }
+    .kpi .value { margin-top:8px; font-size:22px; line-height:1.15; font-weight:800; overflow-wrap:anywhere; }
+    .kpi .note { margin-top:5px; color:#6b7280; font-size:12px; }
+    .grid { display:grid; grid-template-columns:1.35fr 1fr 1fr; gap:14px; align-items:start; }
+    .panel { background:var(--surface); border:1px solid var(--line); border-radius:8px; box-shadow:var(--shadow); padding:14px; min-width:0; }
+    .panel h2 { font-size:15px; margin:0 0 10px; font-weight:800; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .hint { color:var(--muted); font-size:12px; font-weight:600; }
+    .wide { grid-column:span 2; }
+    .full { grid-column:1 / -1; }
+    .chart { width:100%; min-height:270px; }
+    svg { width:100%; height:auto; display:block; }
+    .legend { display:flex; gap:12px; flex-wrap:wrap; align-items:center; font-size:12px; color:#475569; margin-top:8px; }
+    .legend span { display:inline-flex; align-items:center; gap:5px; }
+    .dot { width:10px; height:10px; border-radius:99px; display:inline-block; }
+    .split { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .rank-list { display:flex; flex-direction:column; gap:9px; }
+    .rank-row { display:grid; grid-template-columns:minmax(120px,1fr) 120px; gap:8px; align-items:center; }
+    .bar-track { grid-column:1 / -1; height:8px; background:#e2e8f0; border-radius:999px; overflow:hidden; }
+    .bar-fill { height:100%; background:linear-gradient(90deg,var(--accent),var(--accent2)); }
+    .name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:650; }
+    .value-small, .num { text-align:right; color:#334155; font-variant-numeric:tabular-nums; }
+    .table-wrap { overflow:auto; max-height:505px; border:1px solid var(--line); border-radius:8px; }
+    table { width:100%; border-collapse:collapse; font-size:12px; }
+    th { position:sticky; top:0; background:#e9f0f6; color:#334155; text-align:left; padding:9px; border-bottom:1px solid var(--line); white-space:nowrap; z-index:1; }
+    td { padding:8px 9px; border-bottom:1px solid #e7edf4; vertical-align:top; }
+    tr:hover td { background:#f8fafc; }
+    .status { font-weight:800; border-radius:999px; padding:4px 7px; display:inline-block; min-width:48px; text-align:center; }
+    .status.Open { color:#075985; background:#e0f2fe; }
+    .status.Won { color:#166534; background:#dcfce7; }
+    .status.Lost { color:#991b1b; background:#fee2e2; }
+    .empty { color:var(--muted); text-align:center; padding:42px 0; }
+    .message { display:none; margin:0 0 14px; border-radius:8px; border:1px solid var(--line); padding:11px 13px; font-size:13px; font-weight:650; background:white; }
+    .message.success { display:block; color:var(--good); border-color:#bbf7d0; background:#f0fdf4; }
+    .message.error { display:block; color:var(--danger); border-color:#fecaca; background:#fef2f2; }
+    @media (max-width:1320px) { .filters { grid-template-columns:repeat(4,1fr); } .kpis { grid-template-columns:repeat(4,1fr); } .grid { grid-template-columns:1fr 1fr; } }
+    @media (max-width:860px) { header { position:static; padding:20px 16px; } main { padding:14px; } .filters, .kpis, .grid, .split { grid-template-columns:1fr; } .wide, .full { grid-column:auto; } .kpi .value { font-size:20px; } }
+    @media print { header { position:static; box-shadow:none; } .filters, .actions { display:none; } body { background:white; } .panel, .kpi { box-shadow:none; break-inside:avoid; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-row">
+      <div>
+        <h1>Quotation Log Dashboard</h1>
+        <p class="subtitle" id="subtitle">Sales performance and order status</p>
+      </div>
+      <div class="actions">
+        <label class="btn upload-label" for="excelUpload">Upload Updated Excel<input id="excelUpload" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" /></label>
+        <button class="btn" id="defaultDataBtn" type="button">Reset to Default Data</button>
+        <button class="btn" id="resetBtn" type="button">Reset filters</button>
+        <button class="btn" onclick="window.print()" type="button">Print / PDF</button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <div id="uploadMessage" class="message" role="status"></div>
+    <section class="filters" aria-label="Dashboard filters">
+      <label>Salesperson<select id="salesFilter"></select></label>
+      <label>Status<select id="statusFilter"></select></label>
+      <label>Supplier<select id="supplierFilter"></select></label>
+      <label>Customer<select id="customerFilter"></select></label>
+      <label>Area<select id="areaFilter"></select></label>
+      <label>Month<select id="monthFilter"></select></label>
+      <label>Minimum probability<input id="probFilter" type="range" min="0" max="100" step="5" value="0"><span id="probLabel">0%</span></label>
+      <label>Search<input id="searchFilter" type="search" placeholder="Quote, item, comment..." /></label>
+    </section>
+    <section class="kpis" id="kpiGrid"></section>
+    <section class="grid">
+      <article class="panel wide"><h2>Monthly Quotation Value <span class="hint">value USD and item lines</span></h2><div class="chart" id="monthlyChart"></div></article>
+      <article class="panel"><h2>Order Status <span class="hint">unique quotations</span></h2><div class="chart" id="statusChart"></div><div class="legend" id="statusLegend"></div></article>
+      <article class="panel"><h2>Sales Performance <span class="hint">expected revenue</span></h2><div class="chart" id="salesChart"></div></article>
+      <article class="panel"><h2>Probability Pipeline <span class="hint">weighted value</span></h2><div class="chart" id="pipelineChart"></div></article>
+      <article class="panel"><h2>Aging Status <span class="hint">open line items</span></h2><div class="chart" id="agingChart"></div></article>
+      <article class="panel wide"><h2>Top Customers and Suppliers <span class="hint">filtered value USD</span></h2><div class="split"><div class="rank-list" id="customerRanks"></div><div class="rank-list" id="supplierRanks"></div></div></article>
+      <article class="panel full"><h2>Quotation Detail <span class="hint" id="tableHint"></span></h2><div class="table-wrap"><table><thead><tr><th>Quote Ref.</th><th>Date</th><th>Salesperson</th><th>Customer</th><th>Supplier</th><th>Status</th><th class="num">Probability</th><th class="num">Value USD</th><th class="num">Expected</th><th>Item</th></tr></thead><tbody id="detailBody"></tbody></table></div></article>
+    </section>
+  </main>
+  <script src="Quotation Dashboard Data.js"></script>
+  <script src="xlsx.full.min.js" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';"></script>
+  <script>
+    const defaultSource = window.QUOTATION_DASHBOARD_DATA;
+    const storageKey = 'quotationDashboardData.v1';
+    let source = loadInitialSource();
+    let rawRows = prepareRows(source.rows);
+    const filters = ['salesFilter','statusFilter','supplierFilter','customerFilter','areaFilter','monthFilter','probFilter','searchFilter'];
+    const statusColors = { Open:'#0ea5e9', Won:'#22c55e', Lost:'#ef4444', Other:'#94a3b8' };
+    const moneyFmt = new Intl.NumberFormat('en-US', { style:'currency', currency:'USD', maximumFractionDigits:0 });
+    const numFmt = new Intl.NumberFormat('en-US');
+    const pctFmt = new Intl.NumberFormat('en-US', { style:'percent', maximumFractionDigits:1 });
+    updateSubtitle();
+    function esc(value) { return String(value ?? '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s])); }
+    function normalizeMonth(value, dateValue) { if (value) { const d = new Date(value); if (!Number.isNaN(d.valueOf())) return d.toLocaleString('en-US', { month:'short', year:'numeric' }); } if (dateValue) { const d = new Date(dateValue); if (!Number.isNaN(d.valueOf())) return d.toLocaleString('en-US', { month:'short', year:'numeric' }); } return 'No date'; }
+    function prepareRows(rows) { return rows.map(r => ({ ...r, probability:Number(r.probability || 0), finalValueUsd:Number(r.finalValueUsd || 0), gp:r.gp === null || r.gp === undefined || r.gp === '' ? null : Number(r.gp), agingDays:r.agingDays === null || r.agingDays === undefined || r.agingDays === '' ? null : Number(r.agingDays), expected:Number(r.finalValueUsd || 0) * Number(r.probability || 0), monthLabel:normalizeMonth(r.month, r.date) })); }
+    function loadInitialSource() { try { const saved = localStorage.getItem(storageKey); if (saved) { const parsed = JSON.parse(saved); if (parsed && Array.isArray(parsed.rows)) return parsed; } } catch (error) { console.warn('Could not load saved dashboard data', error); } return defaultSource; }
+    function updateSubtitle() { const mode = source.meta && source.meta.isUploaded ? 'uploaded file' : 'default data'; document.getElementById('subtitle').textContent = `Sales performance and order status from ${source.meta.sourceFile} - ${mode} - Generated ${source.meta.generatedAt}`; }
+    function showMessage(type, text) { const el = document.getElementById('uploadMessage'); el.className = `message ${type}`; el.textContent = text; }
+    function clearMessage() { const el = document.getElementById('uploadMessage'); el.className = 'message'; el.textContent = ''; }
+    function uniqueSorted(field) { return [...new Set(rawRows.map(r => r[field]).filter(Boolean))].sort((a,b) => String(a).localeCompare(String(b), 'en')); }
+    function fillSelect(id, values, label='All') { const el = document.getElementById(id); el.innerHTML = `<option value="">${label}</option>` + values.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join(''); }
+    function resetFilters() { filters.forEach(id => { const el = document.getElementById(id); el.value = id === 'probFilter' ? 0 : ''; }); }
+    function refreshFilterOptions() { const current = Object.fromEntries(filters.map(id => [id, document.getElementById(id).value])); fillSelect('salesFilter', uniqueSorted('salesperson')); fillSelect('statusFilter', ['Open','Won','Lost']); fillSelect('supplierFilter', uniqueSorted('supplier')); fillSelect('customerFilter', uniqueSorted('customer')); fillSelect('areaFilter', uniqueSorted('area')); fillSelect('monthFilter', [...new Set(rawRows.map(r => r.monthLabel))]); filters.forEach(id => { const el = document.getElementById(id); if (el.options && [...el.options].some(o => o.value === current[id])) el.value = current[id]; }); }
+    function initFilters() { refreshFilterOptions(); filters.forEach(id => document.getElementById(id).addEventListener('input', render)); document.getElementById('resetBtn').addEventListener('click', () => { resetFilters(); clearMessage(); render(); }); document.getElementById('defaultDataBtn').addEventListener('click', resetToDefaultData); document.getElementById('excelUpload').addEventListener('change', handleExcelUpload); }
+    function filteredRows() { const sales=document.getElementById('salesFilter').value, status=document.getElementById('statusFilter').value, supplier=document.getElementById('supplierFilter').value, customer=document.getElementById('customerFilter').value, area=document.getElementById('areaFilter').value, month=document.getElementById('monthFilter').value, prob=Number(document.getElementById('probFilter').value || 0)/100, search=document.getElementById('searchFilter').value.trim().toLowerCase(); document.getElementById('probLabel').textContent = Math.round(prob*100)+'%'; return rawRows.filter(r => (!sales || r.salesperson===sales) && (!status || r.status===status) && (!supplier || r.supplier===supplier) && (!customer || r.customer===customer) && (!area || r.area===area) && (!month || r.monthLabel===month) && r.probability>=prob && (!search || [r.quoteRef,r.customer,r.supplier,r.item,r.comments,r.saharComments,r.area].join(' ').toLowerCase().includes(search))); }
+    function quoteGroups(rows) { const map = new Map(); rows.forEach(r => { const key = r.quoteRef || `row-${r.row}`; if (!map.has(key)) map.set(key, { quoteRef:key, date:r.date, salesperson:r.salesperson, customer:r.customer, status:r.status, probability:r.probability, value:0, expected:0, gpNumerator:0, gpDenominator:0, agingDays:r.agingDays, count:0 }); const q = map.get(key); q.value += r.finalValueUsd; q.expected += r.expected; q.count += 1; if (r.gp !== null) { q.gpNumerator += r.gp * r.finalValueUsd; q.gpDenominator += r.finalValueUsd; } if ((q.agingDays ?? 0) < (r.agingDays ?? 0)) q.agingDays = r.agingDays; }); return [...map.values()].map(q => ({ ...q, gp:q.gpDenominator ? q.gpNumerator/q.gpDenominator : null })); }
+    function sum(rows, field) { return rows.reduce((a,r) => a + Number(r[field] || 0), 0); }
+    function groupSum(rows, keyFn, valueFn) { const map = new Map(); rows.forEach(r => { const k = keyFn(r) || 'Blank'; map.set(k, (map.get(k) || 0) + valueFn(r)); }); return [...map.entries()].map(([name,value]) => ({ name, value })).sort((a,b) => b.value - a.value); }
+    function groupCount(rows, keyFn) { const map = new Map(); rows.forEach(r => { const k = keyFn(r) || 'Blank'; map.set(k, (map.get(k) || 0) + 1); }); return [...map.entries()].map(([name,value]) => ({ name, value })).sort((a,b) => b.value - a.value); }
+    function renderKpis(rows, quotes) { const value=sum(rows,'finalValueUsd'), expected=sum(rows,'expected'), openQuotes=quotes.filter(q=>q.status==='Open'), wonQuotes=quotes.filter(q=>q.status==='Won'), closed=quotes.filter(q=>q.status==='Won'||q.status==='Lost').length, avgGpRows=rows.filter(r=>r.gp!==null && r.finalValueUsd), gp=avgGpRows.length ? avgGpRows.reduce((a,r)=>a+r.gp*r.finalValueUsd,0)/avgGpRows.reduce((a,r)=>a+r.finalValueUsd,0) : 0, agingVals=rows.filter(r=>r.status!=='Won'&&r.agingDays!==null).map(r=>r.agingDays), avgAging=agingVals.length ? agingVals.reduce((a,b)=>a+b,0)/agingVals.length : 0; const cards=[['Total value',moneyFmt.format(value),`${numFmt.format(rows.length)} item lines`],['Expected revenue',moneyFmt.format(expected),'value x probability'],['Unique quotations',numFmt.format(quotes.length),`${numFmt.format(openQuotes.length)} open`],['Open quote value',moneyFmt.format(openQuotes.reduce((a,q)=>a+q.value,0)),'quote-level total'],['Won value',moneyFmt.format(wonQuotes.reduce((a,q)=>a+q.value,0)),`${closed ? pctFmt.format(wonQuotes.length/closed) : '0%'} win rate`],['Customers',numFmt.format(new Set(rows.map(r=>r.customer)).size),'within filters'],['Avg GP',pctFmt.format(gp || 0),'weighted by value'],['Avg aging',`${Math.round(avgAging)} days`,'open items']]; document.getElementById('kpiGrid').innerHTML = cards.map(c => `<div class="kpi"><div class="label">${esc(c[0])}</div><div class="value">${esc(c[1])}</div><div class="note">${esc(c[2])}</div></div>`).join(''); }
+    function blank(el, msg='No data for the selected filters') { el.innerHTML = `<div class="empty">${esc(msg)}</div>`; }
+    function barChart(el, data, opts={}) { if (!data.length) return blank(el); const top=data.slice(0, opts.limit || 8), w=720, rowH=34, h=40+top.length*rowH, left=170, right=115, max=Math.max(...top.map(d=>d.value),1); const bars=top.map((d,i)=>{ const y=28+i*rowH, bw=(w-left-right)*d.value/max, color=opts.colorFn ? opts.colorFn(d.name,i) : (i%2 ? '#2563eb' : '#0f766e'); return `<text x="8" y="${y+17}" font-size="12" fill="#334155"><title>${esc(d.name)}</title>${esc(String(d.name).slice(0,28))}</text><rect x="${left}" y="${y}" width="${Math.max(1,bw)}" height="20" rx="4" fill="${color}"></rect><text x="${left+bw+8}" y="${y+15}" font-size="12" fill="#475569">${opts.format ? opts.format(d.value) : numFmt.format(d.value)}</text>`; }).join(''); el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img">${bars}</svg>`; }
+    function donutChart(el, legendEl, data) { if (!data.length) { blank(el); legendEl.innerHTML=''; return; } const total=data.reduce((a,d)=>a+d.value,0)||1; let start=-Math.PI/2; const cx=150, cy=135, r=92, inner=56; const paths=data.map(d=>{ const angle=d.value/total*Math.PI*2, end=start+angle, large=angle>Math.PI?1:0, x1=cx+r*Math.cos(start), y1=cy+r*Math.sin(start), x2=cx+r*Math.cos(end), y2=cy+r*Math.sin(end), ix1=cx+inner*Math.cos(end), iy1=cy+inner*Math.sin(end), ix2=cx+inner*Math.cos(start), iy2=cy+inner*Math.sin(start); const p=`<path d="M ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2} L ${ix1} ${iy1} A ${inner} ${inner} 0 ${large} 0 ${ix2} ${iy2} Z" fill="${statusColors[d.name] || statusColors.Other}"><title>${esc(d.name)}: ${d.value}</title></path>`; start=end; return p; }).join(''); el.innerHTML = `<svg viewBox="0 0 300 270"><circle cx="${cx}" cy="${cy}" r="${inner-2}" fill="#fff"></circle>${paths}<text x="${cx}" y="${cy-4}" text-anchor="middle" font-size="27" font-weight="800" fill="#172033">${numFmt.format(total)}</text><text x="${cx}" y="${cy+18}" text-anchor="middle" font-size="12" fill="#64748b">quotations</text></svg>`; legendEl.innerHTML = data.map(d => `<span><i class="dot" style="background:${statusColors[d.name] || statusColors.Other}"></i>${esc(d.name)} ${numFmt.format(d.value)} (${pctFmt.format(d.value/total)})</span>`).join(''); }
+    function monthlyChart(el, rows) { const months=[...new Set(rawRows.map(r=>r.monthLabel))]; const grouped=months.map(m=>{ const list=rows.filter(r=>r.monthLabel===m); return { name:m, value:sum(list,'finalValueUsd'), count:list.length }; }).filter(d=>d.value||d.count); if (!grouped.length) return blank(el); const w=880,h=300,pad=42,maxVal=Math.max(...grouped.map(d=>d.value),1),maxCount=Math.max(...grouped.map(d=>d.count),1),gap=12,barW=(w-pad*2-gap*(grouped.length-1))/grouped.length; const points=grouped.map((d,i)=>{ const x=pad+i*(barW+gap)+barW/2, y=h-pad-(h-pad*2)*d.count/maxCount; return [x,y]; }); const bars=grouped.map((d,i)=>{ const x=pad+i*(barW+gap), bh=(h-pad*2)*d.value/maxVal; return `<rect x="${x}" y="${h-pad-bh}" width="${Math.max(12,barW)}" height="${bh}" rx="5" fill="#0f766e"><title>${esc(d.name)}: ${moneyFmt.format(d.value)}</title></rect><text x="${x+barW/2}" y="${h-16}" text-anchor="middle" font-size="11" fill="#475569">${esc(d.name.replace(' 2026',''))}</text>`; }).join(''); const line=points.map((p,i)=>(i?'L':'M')+p[0]+' '+p[1]).join(' '), circles=points.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="#2563eb"><title>${esc(grouped[i].name)}: ${grouped[i].count} lines</title></circle>`).join(''); el.innerHTML = `<svg viewBox="0 0 ${w} ${h}"><line x1="${pad}" y1="${h-pad}" x2="${w-pad}" y2="${h-pad}" stroke="#cbd5e1"/><line x1="${pad}" y1="${pad}" x2="${pad}" y2="${h-pad}" stroke="#cbd5e1"/>${bars}<path d="${line}" fill="none" stroke="#2563eb" stroke-width="3"/>${circles}<text x="${pad}" y="22" font-size="12" fill="#0f766e" font-weight="700">Bars: value USD</text><text x="${pad+130}" y="22" font-size="12" fill="#2563eb" font-weight="700">Line: item lines</text></svg>`; }
+    function pipelineChart(el, rows) { const buckets=[['0%',r=>r.probability===0],['1-25%',r=>r.probability>0&&r.probability<=.25],['26-50%',r=>r.probability>.25&&r.probability<=.5],['51-75%',r=>r.probability>.5&&r.probability<=.75],['76-99%',r=>r.probability>.75&&r.probability<1],['100%',r=>r.probability>=1]].map(([name,fn])=>{ const list=rows.filter(fn); return { name, value:list.reduce((a,r)=>a+r.expected,0), raw:list.reduce((a,r)=>a+r.finalValueUsd,0) }; }); barChart(el, buckets, { limit:6, format:moneyFmt.format, colorFn:name => name==='0%' ? '#94a3b8' : '#2563eb' }); }
+    function agingChart(el, rows) { const open=rows.filter(r=>r.status!=='Won'); const buckets=[['0-7',r=>r.agingDays!==null&&r.agingDays<=7],['8-15',r=>r.agingDays>=8&&r.agingDays<=15],['16-30',r=>r.agingDays>=16&&r.agingDays<=30],['31-60',r=>r.agingDays>=31&&r.agingDays<=60],['60+',r=>r.agingDays>=61],['No date',r=>r.agingDays===null]].map(([name,fn])=>{ const list=open.filter(fn); return { name, value:list.length, amount:sum(list,'finalValueUsd') }; }); barChart(el, buckets, { limit:6, format:v => numFmt.format(v)+' lines', colorFn:name => name==='60+' ? '#b91c1c' : name==='31-60' ? '#c2410c' : '#0f766e' }); }
+    function rankList(el, title, data) { if (!data.length) { blank(el); return; } const top=data.slice(0,10), max=Math.max(...top.map(d=>d.value),1); el.innerHTML = `<div style="font-weight:800;margin-bottom:3px">${esc(title)}</div>` + top.map(d => `<div class="rank-row"><div class="name" dir="auto" title="${esc(d.name)}">${esc(d.name)}</div><div class="value-small">${moneyFmt.format(d.value)}</div><div class="bar-track"><div class="bar-fill" style="width:${Math.max(1,d.value/max*100)}%"></div></div></div>`).join(''); }
+    function renderTable(rows) { const body=document.getElementById('detailBody'), sorted=[...rows].sort((a,b)=>b.finalValueUsd-a.finalValueUsd).slice(0,250); body.innerHTML = sorted.map(r => `<tr><td>${esc(r.quoteRef)}</td><td>${esc(r.date || '')}</td><td>${esc(r.salesperson)}</td><td dir="auto">${esc(r.customer)}</td><td>${esc(r.supplier)}</td><td><span class="status ${esc(r.status)}">${esc(r.status)}</span></td><td class="num">${pctFmt.format(r.probability)}</td><td class="num">${moneyFmt.format(r.finalValueUsd)}</td><td class="num">${moneyFmt.format(r.expected)}</td><td dir="auto">${esc(r.item)}</td></tr>`).join(''); document.getElementById('tableHint').textContent = `showing ${numFmt.format(sorted.length)} of ${numFmt.format(rows.length)} lines`; }
+    function normalizeHeader(value) { return String(value ?? '').trim().toLowerCase().replace(/[^a-z0-9%]+/g, ''); }
+    function excelDateToIso(value) { if (value instanceof Date && !Number.isNaN(value.valueOf())) return value.toISOString().slice(0,10); if (typeof value === 'number' && window.XLSX && XLSX.SSF) { const parsed = XLSX.SSF.parse_date_code(value); if (parsed) return `${parsed.y}-${String(parsed.m).padStart(2,'0')}-${String(parsed.d).padStart(2,'0')}`; } if (value) { const d = new Date(value); if (!Number.isNaN(d.valueOf())) return d.toISOString().slice(0,10); } return null; }
+    function cellNumber(value) { if (value === null || value === undefined || value === '') return null; if (typeof value === 'number') return Number.isFinite(value) ? value : null; const cleaned = String(value).replace(/[$,%]/g, '').replace(/,/g, '').trim(); const n = Number(cleaned); return Number.isFinite(n) ? n : null; }
+    function getCell(row, headerMap, names) { for (const name of names) { const idx = headerMap.get(normalizeHeader(name)); if (idx !== undefined) return row[idx]; } return null; }
+    function parseDashboardWorkbook(workbook, fileName) { const ws = workbook.Sheets['Master data'] || workbook.Sheets[workbook.SheetNames[0]]; if (!ws) throw new Error('No worksheet found in the uploaded workbook.'); const rows = XLSX.utils.sheet_to_json(ws, { header:1, defval:null, raw:true }); const headerIndex = rows.findIndex(row => row.some(cell => normalizeHeader(cell) === 'salesperson') && row.some(cell => normalizeHeader(cell) === 'quotationref')); if (headerIndex === -1) throw new Error('Required columns are missing: Salesperson, Quotation ref., Customer ref., Supplier Name, Final Value in USD, Status.'); const headers = rows[headerIndex]; const headerMap = new Map(headers.map((h,i) => [normalizeHeader(h), i])); const required = ['Salesperson','Quotation ref.','Customer ref.','Supplier Name','Final Value in USD','Status']; const missing = required.filter(name => !headerMap.has(normalizeHeader(name))); if (missing.length) throw new Error(`Required columns are missing: ${missing.join(', ')}.`); const parsedRows = rows.slice(headerIndex + 1).filter(row => row.some(v => v !== null && v !== '')).map((row, i) => { const unitPrice = cellNumber(getCell(row, headerMap, ['Unit PRICE.$','Unit PRICE','$ Unit Price'])) || 0; const qty = cellNumber(getCell(row, headerMap, ['Qty.','Qty','Quantity'])) || 0; const totalPrice = cellNumber(getCell(row, headerMap, ['T.Price','Total Price'])) || (unitPrice * qty); const exchangeRate = cellNumber(getCell(row, headerMap, ['Ex. Rate','Exchange Rate'])) || 0; const finalValueUsd = cellNumber(getCell(row, headerMap, ['Final Value in USD','Total Quot. Value in USD','Final Value USD'])) || 0; return { row:headerIndex + i + 2, salesperson:getCell(row, headerMap, ['Salesperson']) || 'Unassigned', date:excelDateToIso(getCell(row, headerMap, ['Date'])), quoteCount:cellNumber(getCell(row, headerMap, ['Qoutation count','Quotation count'])) || 0, quoteRef:getCell(row, headerMap, ['Quotation ref.']) || '', customerCount:cellNumber(getCell(row, headerMap, ['Customer count'])) || 0, customer:getCell(row, headerMap, ['Customer ref.']) || 'Unknown customer', probability:cellNumber(getCell(row, headerMap, ['Probability %','Probability'])) || 0, expectedInvoiceDate:excelDateToIso(getCell(row, headerMap, ['Exp Invoice Date'])), comments:getCell(row, headerMap, ['Comments']) || '', item:getCell(row, headerMap, ['Item Description']) || '', supplier:getCell(row, headerMap, ['Supplier Name']) || 'Unknown supplier', qty, unitPrice, totalPrice, exchangeRate, finalValueUsd, gp:cellNumber(getCell(row, headerMap, ['GP.%','GP %','GP'])), area:getCell(row, headerMap, ['AREA','Area']) || 'Unspecified', status:getCell(row, headerMap, ['Status']) || 'Open', month:excelDateToIso(getCell(row, headerMap, ['Month'])), agingDays:cellNumber(getCell(row, headerMap, ['Aging Days'])), saharComments:getCell(row, headerMap, ['Sahar Comments']) || '' }; }); return { meta:{ sourceFile:fileName, generatedAt:new Date().toLocaleString(), rows:parsedRows.length, isUploaded:true }, rows:parsedRows }; }
+    async function handleExcelUpload(event) { const file = event.target.files && event.target.files[0]; if (!file) return; if (!window.XLSX) { showMessage('error', 'SheetJS xlsx library is not loaded. Check your internet connection or add xlsx.full.min.js beside this dashboard file.'); event.target.value = ''; return; } try { const buffer = await file.arrayBuffer(); const workbook = XLSX.read(buffer, { type:'array', cellDates:true }); const uploaded = parseDashboardWorkbook(workbook, file.name); if (!uploaded.rows.length) throw new Error('The workbook has the required columns but no usable data rows.'); localStorage.setItem(storageKey, JSON.stringify(uploaded)); source = uploaded; rawRows = prepareRows(source.rows); resetFilters(); refreshFilterOptions(); render(); showMessage('success', `Uploaded ${file.name}. Loaded ${numFmt.format(uploaded.rows.length)} rows and saved them for next time.`); } catch (error) { showMessage('error', error.message || 'Could not read this Excel file.'); } finally { event.target.value = ''; } }
+    function resetToDefaultData() { localStorage.removeItem(storageKey); source = defaultSource; rawRows = prepareRows(source.rows); resetFilters(); refreshFilterOptions(); render(); showMessage('success', 'Dashboard reset to Quotation Dashboard Data.js.'); }
+    function render() { const rows=filteredRows(), quotes=quoteGroups(rows); updateSubtitle(); renderKpis(rows, quotes); monthlyChart(document.getElementById('monthlyChart'), rows); donutChart(document.getElementById('statusChart'), document.getElementById('statusLegend'), groupCount(quotes, q=>q.status)); barChart(document.getElementById('salesChart'), groupSum(rows, r=>r.salesperson, r=>r.expected), { limit:8, format:moneyFmt.format }); pipelineChart(document.getElementById('pipelineChart'), rows); agingChart(document.getElementById('agingChart'), rows); rankList(document.getElementById('customerRanks'), 'Customers', groupSum(rows, r=>r.customer, r=>r.finalValueUsd)); rankList(document.getElementById('supplierRanks'), 'Suppliers', groupSum(rows, r=>r.supplier, r=>r.finalValueUsd)); renderTable(rows); }
+    initFilters();
+    render();
+  </script>
+</body>
+</html>
